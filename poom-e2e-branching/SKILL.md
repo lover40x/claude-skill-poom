@@ -9,19 +9,21 @@ Poom's last check before a PlayerboxOS release: run the app locally against a th
 
 Two things make this risky, and most steps below exist because of them:
 - **The branch is a copy of production.** It bills hourly and holds real customer rows, so it must not outlive the review.
-- **Production is one typo away.** The branch's parent is production project `xmkwwjecasvegkuwbyrc`. Nothing in this skill may write to it. Production migrations only run from GitHub Actions when a PR merges (repo `CLAUDE.md`).
+- **Production is one typo away.** The branch's parent is production project `<PROD_REF>`. Nothing in this skill may write to it. Production migrations only run from GitHub Actions when a PR merges (repo `CLAUDE.md`).
 
 Fixed values:
 
 | | |
 |---|---|
 | Repo | `/Users/poomlaupattarakasem/Documents/_Dev/PlayerboxOS` |
-| Production (parent) ref | `xmkwwjecasvegkuwbyrc`, never a target |
+| Production (parent) ref | `<PROD_REF>`: never a target. Look it up at the start of each run (below) |
 | Branch name | `e2e-prerelease` |
 | Launcher | `.scratch/run-branch.mjs` (git-ignored), launch config `e2e-branch`, port 3181 |
 | Branch keys | `.scratch/branch.env` (what the launcher reads), `.scratch/branch-raw.env` (CLI output) |
 
-**Mode:** no argument or `start` → Start. `release`, or "done / release it / ship it" while a review is running → Release. `status` → just report `supabase branches list --remote=xmkwwjecasvegkuwbyrc` and whether 3181 is up.
+**Finding `<PROD_REF>`:** this skill is public, so the production project ref isn't written here. Before any command, get it two ways and check they agree: the ref of the project named `PlayerboxOS` in `supabase projects list` (or the Supabase MCP `list_projects`), and `PRODUCTION_REF` in `.scratch/run-branch.mjs`. If they differ or either is missing, stop and ask Poom. Use that value wherever `<PROD_REF>` appears below.
+
+**Mode:** no argument or `start` → Start. `release`, or "done / release it / ship it" while a review is running → Release. `status` → just report `supabase branches list --remote=<PROD_REF>` and whether 3181 is up.
 
 **Supabase CLI flags:** CLI 3.x targets a project with `--remote=<ref>`; older versions used `--project-ref <ref>`. If one is refused, check `supabase branches --help` and use the other. Always pass the ref explicitly: never rely on a linked project.
 
@@ -35,21 +37,21 @@ Fixed values:
 
 2. **No branch running yet.**
    ```bash
-   supabase branches list --remote=xmkwwjecasvegkuwbyrc
+   supabase branches list --remote=<PROD_REF>
    ```
    If `e2e-prerelease` already exists, ask whether to reuse it (skip to step 4) or delete and recreate it. Any other non-default branch: mention it, it's billing too.
 
 3. **Create it** (takes a few minutes; tell Poom it bills hourly from now):
    ```bash
-   supabase branches create e2e-prerelease --remote=xmkwwjecasvegkuwbyrc --with-data --size micro --region ap-southeast-1
+   supabase branches create e2e-prerelease --remote=<PROD_REF> --with-data --size micro --region ap-southeast-1
    ```
    The Supabase MCP `create_branch` gets auto-declined here; use the CLI. If the CLI says not logged in, ask Poom to run `supabase login` himself.
 
-   Wait for it with a bounded loop: run `supabase branches get e2e-prerelease --remote=xmkwwjecasvegkuwbyrc -o json` about every 20 s, at most ~15 minutes, and stop when the status is healthy (`ACTIVE_HEALTHY` / `FUNCTIONS_DEPLOYED`). Use Monitor with an until-loop or a background command with a deadline, never a foreground sleep and never an endless loop. On `MIGRATIONS_FAILED` or timeout, stop and report; offer to delete the branch.
+   Wait for it with a bounded loop: run `supabase branches get e2e-prerelease --remote=<PROD_REF> -o json` about every 20 s, at most ~15 minutes, and stop when the status is healthy (`ACTIVE_HEALTHY` / `FUNCTIONS_DEPLOYED`). Use Monitor with an until-loop or a background command with a deadline, never a foreground sleep and never an endless loop. On `MIGRATIONS_FAILED` or timeout, stop and report; offer to delete the branch.
 
 4. **Write the keys** to `.scratch/` without showing them:
    ```bash
-   supabase branches get e2e-prerelease --remote=xmkwwjecasvegkuwbyrc -o env > .scratch/branch-raw.env
+   supabase branches get e2e-prerelease --remote=<PROD_REF> -o env > .scratch/branch-raw.env
    ```
    Then build `.scratch/branch.env` with a small node script that reads `branch-raw.env` (values are double-quoted, strip the quotes) and writes exactly:
    ```
@@ -58,10 +60,10 @@ Fixed values:
    NEXT_PUBLIC_SUPABASE_URL=<SUPABASE_URL>
    SUPABASE_SECRET_KEY=<SUPABASE_SERVICE_ROLE_KEY>
    ```
-   The script should print only the ref and "ok", and must exit with an error if the ref is `xmkwwjecasvegkuwbyrc`. Check the ref also appears in `supabase branches list` as `e2e-prerelease`. The launcher repeats this check on every start: it refuses unless `BRANCH_REF` is set, isn't production, and matches the URL's host.
+   The script should print only the ref and "ok", and must exit with an error if the ref is `<PROD_REF>`. Check the ref also appears in `supabase branches list` as `e2e-prerelease`. The launcher repeats this check on every start: it refuses unless `BRANCH_REF` is set, isn't production, and matches the URL's host.
 
 5. **Migrations not yet on `main` → branch only.** List files in `supabase/migrations/` that aren't in `git ls-tree --name-only origin/main supabase/migrations/`. For each, oldest first, apply it to the **branch**:
-   - Preferred: Supabase MCP `apply_migration` with `project_id` = the branch ref (never `xmkwwjecasvegkuwbyrc`), `name` = the file's name without timestamp, `query` = file contents.
+   - Preferred: Supabase MCP `apply_migration` with `project_id` = the branch ref (never `<PROD_REF>`), `name` = the file's name without timestamp, `query` = file contents.
    - Fallback: `supabase db push --remote=<branch ref> --include-all --dry-run`, check the list is only those files, then without `--dry-run`. Never run `db push` without `--remote=<branch ref>`.
    Before each call, re-read the target ref and confirm it's the branch. If a migration fails, show the error and stop; that's a real bug to fix before release.
    `--with-data` copies storage *records* but not files: if the review needs pictures, upload them to the `catalog-pictures` bucket on the branch (both the path and the `-thumb` path).
@@ -94,13 +96,13 @@ Fixed values:
 
 5. **Tear down.** In this order:
    - `preview_stop` the `e2e-branch` server.
-   - Confirm the target: `supabase branches list --remote=xmkwwjecasvegkuwbyrc` shows `e2e-prerelease` with the ref from `.scratch/branch.env`, and it isn't the default/production branch. Then:
+   - Confirm the target: `supabase branches list --remote=<PROD_REF>` shows `e2e-prerelease` with the ref from `.scratch/branch.env`, and it isn't the default/production branch. Then:
      ```bash
-     supabase branches delete e2e-prerelease --remote=xmkwwjecasvegkuwbyrc
+     supabase branches delete e2e-prerelease --remote=<PROD_REF>
      ```
-     (Add `--yes` if it prompts.) Never pass `xmkwwjecasvegkuwbyrc` as the thing to delete.
+     (Add `--yes` if it prompts.) Never pass `<PROD_REF>` as the thing to delete.
    - `rm .scratch/branch.env .scratch/branch-raw.env`.
-   - `supabase branches list --remote=xmkwwjecasvegkuwbyrc` again: only the default branch left.
+   - `supabase branches list --remote=<PROD_REF>` again: only the default branch left.
 
 6. **Report:** PR link (markdown link), migrations that ran on production (from the Migrate log), the production deploy state, and that the branch is deleted and its keys removed. If anything failed after merge, say exactly what and leave the branch alone only if Poom wants to debug on it (remind him it still bills).
 
