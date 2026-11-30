@@ -71,11 +71,11 @@ The `supabase-branching-status` mod (chip under the chat box; source `~/Document
    ```
    The script prints only the ref and "ok", and exits with an error if the ref is `<PROD_REF>`. Check the ref matches the one `create` returned for `e2e-prerelease`. The launcher repeats this check on every start.
 
-5. **Hub key: Poom presses one button.** The launcher blanks Bitwarden (it would put production's database back), so without this the server has no `HUB_API_KEY` and POSPOS bills, locations, catalog and assets fail with "PlayerboxOS has no hub API key yet". Ask him to open the branching chip under the chat box and press **Load hub key** (it shows while a branch runs). It runs `scripts/add-hub-key.mjs` as him, toasts `added to branch.env: …HUB_API_KEY`, and sends `/poom-e2e-branching key-loaded`, which is your cue to go on with step 8. Without the mod, he runs it in a terminal instead and says "done":
+5. **Hub key: Poom presses one button.** The launcher blanks Bitwarden (it would put production's database back), so without this the server has no `HUB_API_KEY` and POSPOS bills, locations, catalog and assets fail with "PlayerboxOS has no hub API key yet". Ask him to open the branching chip under the chat box and press **Load hub key** (it shows while a branch runs). It runs `scripts/add-hub-key.mjs` as him, toasts `added to branch.env: …HUB_API_KEY`, and sends `/poom-e2e-branching key-loaded`, which is your cue to restart the server (Hub key loaded, below). Without the mod, he runs it in a terminal instead and says "done":
    ```bash
    cd /Users/poomlaupattarakasem/Documents/_Dev/PlayerboxOS && node ~/.claude/skills/poom-e2e-branching/scripts/add-hub-key.mjs
    ```
-   Never press the button for him or run the script yourself (it reads `.env.local`). Do steps 6–7 while he does. With the key the review server only reads from the hub; the one hub write (AI usage log, `POST /v1/ai-calls`) is a Vercel cron that doesn't run locally.
+   Never press the button for him or run the script yourself (it reads `.env.local`). Ask in the same message as step 8's server start, then do steps 6–7 while he does. With the key the review server only reads from the hub; the one hub write (AI usage log, `POST /v1/ai-calls`) is a Vercel cron that doesn't run locally.
 
 6. **Migrations not yet on `main` → branch only.** List files in `supabase/migrations/` that aren't in `git ls-tree --name-only origin/main supabase/migrations/`. For each, oldest first, apply it to the **branch**:
    - Preferred: Supabase MCP `apply_migration` with `project_id` = the branch ref (never `<PROD_REF>`), `name` = the file's name without timestamp, `query` = file contents.
@@ -92,9 +92,9 @@ The `supabase-branching-status` mod (chip under the chat box; source `~/Document
    ```
    Before the upload, check `<branch ref>` isn't `<PROD_REF>` and matches `BRANCH_REF` in `branch.env`. Report the counts (2026-11-29: 44 + 70 = 114 files).
 
-8. **Start the server.** Only one `next dev` per folder. If another dev server for this checkout runs (`preview_list`, or `lsof -nP -iTCP:3180 -sTCP:LISTEN` for one another session started), stop it. Before stopping 3180, check Tailscale: if Funnel or Serve proxies `127.0.0.1:3180`, tell Poom the teammates' link stops working now and run `tailscale funnel reset`. Wait until Poom's hub-key command finished (step 5), then `preview_start` with name `e2e-branch`. Check `preview_logs` shows `e2e-branch: database <branch ref> (branch e2e-prerelease)`.
+8. **Start the server, right after step 4, without asking.** Poom's `start` already asks for the local server: as soon as `branch.env` is written, start it, before the hub key, migrations and pictures (they land live; the hub key needs one restart). Don't wait for him to say "start local host". Only one `next dev` per folder. If another dev server for this checkout runs (`preview_list`, or `lsof -nP -iTCP:3180 -sTCP:LISTEN` for one another session started), stop it. Before stopping 3180, check Tailscale: if Funnel or Serve proxies `127.0.0.1:3180`, tell Poom the teammates' link stops working now and run `tailscale funnel reset`. Then `preview_start` with name `e2e-branch`. Until the hub key is in, POSPOS bills, locations, catalog and assets show "no hub API key"; say so when you start it. Check `preview_logs` shows `e2e-branch: database <branch ref> (branch e2e-prerelease)`.
 
-9. **Check it, in your own new tab** (`tabs_create`; Poom drives the main one), then close it:
+9. **Check it, in your own new tab** (`tabs_create`; Poom drives the main one), then close it. Run the first, second and fourth checks once steps 7–8 are done; the bills check waits for the hub key (Hub key loaded):
    - `/waiver/ico-egk` loads (the memory sample 404s there): branch data.
    - On `/tha/entertainment/timer`, every `img` from `supabase.co` has `naturalWidth > 0`: pictures.
    - Press รีเฟรช in "บิลจาก POSPOS": today's bills appear, no red "no hub API key" toast: hub key.
@@ -104,7 +104,7 @@ The `supabase-branching-status` mod (chip under the chat box; source `~/Document
 
 ## Hub key loaded
 
-Sent by the chip's **Load hub key** after `add-hub-key.mjs` succeeded (or Poom says he ran it). Check, printing names only, that `.scratch/branch.env` now has `HUB_API_KEY`. Then: if Start is still before step 8, carry on with step 8; if the `e2e-branch` server already runs, restart it (`preview_stop`, `preview_start` name `e2e-branch`; a running gate and Funnel stay up) and check `preview_logs` shows the branch ref. Either way, in your own tab, press รีเฟรช under "บิลจาก POSPOS" on `/tha/entertainment/timer` and report that bills load.
+Sent by the chip's **Load hub key** after `add-hub-key.mjs` succeeded (or Poom says he ran it). Check, printing names only, that `.scratch/branch.env` now has `HUB_API_KEY`. Then restart the `e2e-branch` server (it normally already runs from Start step 8; if not, just start it) (`preview_stop`, `preview_start` name `e2e-branch`; a running gate and Funnel stay up) and check `preview_logs` shows the branch ref. Then, in your own tab, press รีเฟรช under "บิลจาก POSPOS" on `/tha/entertainment/timer` and report that bills load.
 
 ## Share on (public link with a fresh password)
 
