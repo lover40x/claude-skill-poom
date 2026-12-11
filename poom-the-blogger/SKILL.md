@@ -1,7 +1,7 @@
 ---
 name: poom-the-blogger
 disable-model-invocation: true
-description: Write, illustrate and publish an SEO blog post on a MAKEIO brand site (Shopify, e.g. www.monowheel.bike) built from real KOL clips, MarketingOS buyer data and search demand, with a generated cover. Use this whenever Poom wants a blog post, article, buying guide, comparison post or SEO content for a product, types /poom-the-blogger, or says "เขียนบล็อก", "เขียนบทความ", "ทำบทความ SEO", "บทความรีวิว", "blog post for <product>", "write an article that ranks for <keyword>", or asks to redo a blog cover or blog photos. Also use it to edit an already-published post (photos, cover, links).
+description: Write, illustrate and publish an SEO blog post on a MAKEIO brand site (Shopify, e.g. www.monowheel.bike) built from real KOL clips, MarketingOS buyer data and search demand, with a generated cover. Use this whenever Poom wants a blog post, article, buying guide, comparison post or SEO content for a product, types /poom-the-blogger, or says "เขียนบล็อก", "เขียนบทความ", "ทำบทความ SEO", "บทความรีวิว", "blog post for <product>", "write an article that ranks for <keyword>", or asks to redo a blog cover or blog photos, or wants GIFs, motion clips or YouTube footage in a post. Also use it to edit an already-published post (photos, cover, links).
 ---
 
 # poom-the-blogger
@@ -31,6 +31,9 @@ One Thai (or local-language) article that wins search traffic for a product and 
   - Exclude the default answer triple (Others / Travel / Over 60).
   - Use the result to choose angles and FAQ questions (trip abroad, no stroller, mall, gift from grandparents), never as published numbers.
 - Customers page reasons-to-buy in MOS are another source of angles.
+- **MOS's Ads › SEO page comes first** (`/<country>/<bu>/ads/seo`, pick the site and brand). Its *Keywords to win* table groups searches into topics. Each topic has impressions, rank, monthly volume, a relevance score and *Next steps* in plain Thai ("เขียนบล็อก…", "ทำหน้านี้ให้โหลดเร็วขึ้น…"). *Competitors on Google* shows the leaders' H2s, length and FAQ. *Tracked phrases* lists what Poom follows. Pick the head keyword from a topic whose next step is a blog. When the page has no topic for it, track the phrase there instead of guessing.
+- Teammates without Supabase read through MOS with their personal token: `npx tsx scripts/seo-read.ts '{"view":"gsc","site":"monowheel","by":"query","contains":"e2"}'`. Other views are `kol_posts`, `buyer_reasons` and `revenue_share`; see `docs/setup/seo-reads.md`.
+- **Don't cannibalise our own pages.** A product page already owns its model words ("Ninebot E2 Pro"). A comparison post goes after the "A vs B", "ต่างกันยังไง" and "รุ่นไหนดี" searches, and links to both product pages with the model name as anchor. A post that targets the bare model word splits clicks with the product page (seo-review 2b).
 
 ## 2. Collect KOL material (read-only)
 - MOS DB: `plan.kol_deal_posts` for the product's nickname or brand. Take each post's public link, platform, creator handle and latest view stat. Never use fees or contacts.
@@ -41,6 +44,10 @@ One Thai (or local-language) article that wins search traffic for a product and 
   - Parse `__UNIVERSAL_DATA_FOR_REHYDRATION__` → `video.bitrateInfo` and download the highest `PlayAddr` (1080×1920).
   - The default 576p stream looks pixelated.
 - Grab frames with `ffmpeg -ss <t> -frames:v 1`. Write PNG: JPEG from ffmpeg can fail on non-full-range YUV.
+- **YouTube (the brand's own channel, e.g. @MonowheelBike):**
+  - Find videos with the channel's search page in the browser (`/@<channel>/search?query=…`). Descriptions carry chapter timestamps (05:03 : Ninebot D18W…), so jump straight to the model's part.
+  - `yt-dlp` works with `deno` installed, which solves YouTube's signature. Download only the section you need (`--download-sections "*06:18-06:30"`, ≤1080p), never the whole video. A 403 usually means yt-dlp is stale: run `brew upgrade yt-dlp`. Never pass browser cookies.
+  - Brand-channel footage needs no creator credit. Still link the source video.
 - Make a contact sheet (PIL) to choose timestamps. Pick wide moments where the whole kid or pet and the product are in frame. Over-zoomed shots were rejected.
 
 ## 3. Write
@@ -68,6 +75,12 @@ One Thai (or local-language) article that wins search traffic for a product and 
   - TikTok: `<iframe src="https://www.tiktok.com/player/v1/<id>?description=1&music_info=0">` in a 9:16 box.
   - YouTube: `youtube-nocookie.com/embed/<id>` in a 16:9 box.
   - Facebook: a poster image linking to the post.
+- **Motion (folding, unfolding, lifting into a car boot, carrying up stairs, a turn of the stem lock):** show it as a short silent loop, not a still.
+  - Cut it with `scripts/clip.sh <url> <mm:ss> <secs> <name> [720] ["crop=ih*9/16:ih"]`. Use 3–8 s, starting just before the hand moves. Each run produces `.mp4` (what goes on the site), `.webp` (fallback) and `-poster.jpg`.
+  - **Use MP4, not GIF.** Measured on 2026-12-11, 6 s of E2 Plus II: GIF 480w was 1.2 MB even after `gifsicle --lossy`, animated WebP 480w was 247 KB, and MP4 720w was 145 KB, sharper as well. Only make a GIF (`GIF=1`) when it is going somewhere that can't play video (LINE, email).
+  - Markup: `<video autoplay muted loop playsinline preload="metadata" poster="…-poster.jpg" width="720" height="…" aria-label="<Thai keyword description>"><source src="…mp4" type="video/mp4"></video>`, plus a caption that says what the motion shows ("พับเก็บใน 3 วินาที"). Put it in `.mw-g` and add `.rte .mw-g video{width:100%!important;height:auto;border-radius:8px}` to the scoped style.
+  - Upload: `stagedUploadsCreate(resource: VIDEO, fileSize, mimeType video/mp4)` → POST → `fileCreate(contentType: VIDEO)`. Then poll `node(id){... on Video{fileStatus sources{url mimeType}}}` until READY and use the mp4 `sources.url`. Upload the poster as an IMAGE. After `articleUpdate`, read the body back to check the `<video>` tag survived. If it was stripped, use the animated `.webp` as an `<img>` (IMAGE upload, **no `?width=`**, because resizing can drop the animation).
+  - One clip per motion, at most 3–4 per post.
 - **Cover:** 1200×628, the size the other blog cards use. Drawn in PIL, not generated by AI.
   - Fonts: Kanit Bold/Medium (the site's heading font, from google/fonts) with `ImageFont.Layout.RAQM` for Thai shaping.
   - No brand logo, because it is already on the site (Poom).
@@ -79,6 +92,16 @@ One Thai (or local-language) article that wins search traffic for a product and 
     - a smiling kid frame and a round sticker of the product's face;
     - a navy Kanit headline with an orange product pill.
   - Look at the render yourself before uploading: cropped heads, tofu, odd faces.
+
+## 4b. Page speed budget (lessons from the SEO work)
+- MOS flags a page whose real-user mobile LCP is over 4 s ("ทำหน้านี้ให้โหลดเร็วขึ้น"). The target is ≤ 2.5 s. monowheel's real users are fast (LCP ~1.1 s, CLS 0) while the lab score sits at 38–58. Keep the real numbers good rather than chasing the lab score, and don't let a blog post be the page that breaks them.
+- **Weight:** aim for under ~2.5 MB of media in the first screen plus the lazy rest, and under ~6 MB for the whole post. Know the size of every file before uploading (`ls -l`): stills ≤ ~150 KB at 720w (JPEG q80 or WebP), clips ≤ ~400 KB each.
+- **No layout shift (CLS):** every `<img>`/`<video>`/`<iframe>` gets `width`/`height` or an `aspect-ratio` box.
+- **Lazy loading:** the cover and the first in-body image load normally. Every other image and every iframe gets `loading="lazy" decoding="async"`. Videos use `preload="metadata"` with a poster.
+- **Stills:** use Shopify's CDN `?width=720` with a `srcset` (360/720) so phones get the small one. Never point at an original larger than 1600 px.
+- **Embeds are the heaviest thing on a post:** a YouTube or TikTok player pulls ~0.5–1 MB of script each. Use at most 2 live players with `loading="lazy"`. The rest are a poster image linking to the clip, with the creator credit.
+- Run PageSpeed (mobile) on the preview or live URL after publishing. When LCP is over 2.5 s or CLS over 0.1, fix the post (a lighter cover, fewer players) before calling it done.
+- Earlier SEO mistakes to avoid in posts: exactly one H1 (the theme prints the title, so the body starts at H2); no FAQ or Article schema hand-added on top of what the theme already outputs (duplicates); keyword-bearing Thai alt text on every image and video poster; plain `seo:{title}` writes clear the description, so set both metafields together.
 
 ## 5. Shopify mechanics (Admin GraphQL connector)
 - **Find things:**
@@ -107,10 +130,12 @@ One Thai (or local-language) article that wins search traffic for a product and 
    - exactly 1 H1;
    - SEO title and description served, and og:image = the cover;
    - every image loads, and grid ratios are as intended;
+   - every motion clip autoplays muted on mobile Safari/Chrome (or the WebP fallback animates);
+   - the speed budget holds (4b): PageSpeed mobile LCP ≤ 2.5 s, CLS ≤ 0.1, and the total transfer of the post;
    - iframes are present and the `<details>` panels render;
    - product and collection links work, required wording is present (age/weight rule), and there are no prices;
    - the blog list card shows the cover at 1.91:1 like its neighbours.
 5. Record the article id, handle, file names, open items and Poom's decisions in the session's shared notes folder.
 
 ## Scratch layout (keep it out of the repo)
-`scratchpad/{hd/ clips, vt/ frames, cover/ fonts+script, body.html, build_prev.py, prev/index.html}`. Reply to Poom in short Thai.
+`scratchpad/{hd/ clips, yt/ youtube sections, motion/ loops, vt/ frames, cover/ fonts+script, body.html, build_prev.py, prev/index.html}`. Reply to Poom in short Thai.
