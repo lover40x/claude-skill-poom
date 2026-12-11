@@ -71,6 +71,10 @@ One Thai (or local-language) article that wins search traffic for a product and 
   ```
   <style>.rte .mw-g{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))!important;gap:16px!important;margin:20px 0!important}.rte .mw-g figure{margin:0!important;padding:0!important;min-width:0}.rte .mw-g img{width:100%!important;aspect-ratio:9/16;object-fit:cover;border-radius:8px;margin:0!important}.rte .mw-g figcaption{font-size:14px;margin:8px 0 0!important;padding:0!important}</style>
   ```
+- **Landscape (16:9) stills never go in `.mw-g`:** that grid is for 9:16 frames, and 16:9 photos shrink to thumbnails in it. The team flagged this on 2026-12-11 ("ratio มันพัง"). Give them their own full-width class, stacked, with two columns only on wide screens: `.rte .mw-w{display:grid!important;grid-template-columns:1fr!important;gap:16px!important;margin:20px 0!important}@media(min-width:900px){.rte .mw-w{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))!important}}`. Never mix 9:16 and 16:9 in one grid.
+- **Never screenshot a table** (a spec table from a video frame is blurry on mobile and invisible to Google). Rebuild it as an HTML `<table>` from the live product pages' specs, then link the video at that moment (`https://youtu.be/<id>?t=<seconds>`) for anyone who wants to watch.
+- **Check every frame shows the model its caption names.** Compare the deck, stem, fender and lights with the product page photos. Brand videos cut between models: a D-series frame captioned as E2 Plus II was caught by the team on 2026-12-11. When it's unsure, leave the frame out.
+- **Links go straight to the destination.** Never use bit.ly, switchy or other shorteners copied from video descriptions: bit.ly shows an ad/preview page first. LINE is `https://line.me/R/ti/p/@<id>` (open it once to check the account). Product links use the store's own URL.
 - **Embeds:**
   - TikTok: `<iframe src="https://www.tiktok.com/player/v1/<id>?description=1&music_info=0">` in a 9:16 box.
   - YouTube: `youtube-nocookie.com/embed/<id>` in a 16:9 box.
@@ -129,7 +133,8 @@ One Thai (or local-language) article that wins search traffic for a product and 
 4. Verify the live page:
    - exactly 1 H1;
    - SEO title and description served, and og:image = the cover;
-   - every image loads, and grid ratios are as intended;
+   - every image loads, and grid ratios are as intended (look at desktop AND mobile width: no thumbnail-sized landscape photos);
+   - no shortener links (`bit.ly`, `switchy`, `lin.ee` redirects to ads), and each caption matches the model in its frame;
    - every motion clip autoplays muted on mobile Safari/Chrome (or the WebP fallback animates);
    - the speed budget holds (4b): PageSpeed mobile LCP ≤ 2.5 s, CLS ≤ 0.1, and the total transfer of the post;
    - iframes are present and the `<details>` panels render;
